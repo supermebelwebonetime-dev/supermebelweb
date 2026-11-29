@@ -18,6 +18,8 @@ interface AuthValue {
   user: User | null
   profile: Profile | null
   isAdmin: boolean
+  /** true, когда проверка прав администратора завершена */
+  checked: boolean
   refreshProfile: () => Promise<void>
   signOut: () => Promise<void>
 }
@@ -29,6 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(Boolean(supabase))
   const [profile, setProfile] = useState<Profile | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [checked, setChecked] = useState(false)
   const userId = session?.user.id ?? null
 
   useEffect(() => {
@@ -52,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!supabase || !userId) {
       setProfile(null)
       setIsAdmin(false)
+      setChecked(true)
       return
     }
     const [p, a] = await Promise.all([
@@ -60,9 +64,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ])
     setProfile((p.data as Profile | null) ?? null)
     setIsAdmin(Boolean(a.data))
+    setChecked(true)
   }, [userId])
 
   useEffect(() => {
+    setChecked(false)
     void load()
   }, [load])
 
@@ -74,12 +80,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       profile,
       isAdmin,
+      checked,
       refreshProfile: load,
       signOut: async () => {
         if (supabase) await supabase.auth.signOut()
       }
     }),
-    [loading, session, profile, isAdmin, load]
+    [loading, session, profile, isAdmin, checked, load]
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
