@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import Seo from '../components/Seo'
@@ -8,10 +8,32 @@ import { useLang } from '../i18n/LangContext'
 import { FINISH_COLORS } from '../i18n/dict'
 import { useCategories } from '../lib/useCategories'
 
+const Wardrobe3D = lazy(() => import('../components/Wardrobe3D'))
+
+function hasWebGL(): boolean {
+  try {
+    const c = document.createElement('canvas')
+    return Boolean(c.getContext('webgl2') || c.getContext('webgl'))
+  } catch {
+    return false
+  }
+}
+
 export default function Home() {
   const { lang, t, to } = useLang()
   const { items } = useCategories()
   const [finish, setFinish] = useState(0)
+  const [open, setOpen] = useState(false)
+  const [use3d, setUse3d] = useState(false)
+
+  // 3D подгружаем после первой отрисовки, чтобы не задерживать главный экран.
+  useEffect(() => {
+    if (!hasWebGL()) return
+    const id = window.setTimeout(() => setUse3d(true), 250)
+    return () => window.clearTimeout(id)
+  }, [])
+
+  const flat = <PanelArt kind="kitchen" color={FINISH_COLORS[finish]} label={t.hero.art} className="stage-art" />
 
   return (
     <>
@@ -38,8 +60,21 @@ export default function Home() {
             </fieldset>
           </div>
           <figure className="stage">
-            <PanelArt kind="kitchen" color={FINISH_COLORS[finish]} label={t.hero.art} className="stage-art" />
-            <figcaption>{t.hero.caption}</figcaption>
+            {use3d ? (
+              <Suspense fallback={flat}>
+                <Wardrobe3D color={FINISH_COLORS[finish]} open={open} onToggle={() => setOpen(o => !o)} label={t.hero.art3d} />
+              </Suspense>
+            ) : (
+              flat
+            )}
+            <figcaption>
+              {use3d ? t.hero.hint3d : t.hero.caption}
+              {use3d && (
+                <button type="button" className="text-link stage-toggle" onClick={() => setOpen(o => !o)}>
+                  {open ? t.hero.close : t.hero.open}
+                </button>
+              )}
+            </figcaption>
           </figure>
         </div>
       </section>
