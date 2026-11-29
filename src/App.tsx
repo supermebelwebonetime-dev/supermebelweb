@@ -15,6 +15,7 @@ const Register = lazy(() => import('./pages/Auth').then(m => ({ default: m.Regis
 const Forgot = lazy(() => import('./pages/Auth').then(m => ({ default: m.Forgot })))
 const Reset = lazy(() => import('./pages/Auth').then(m => ({ default: m.Reset })))
 const Account = lazy(() => import('./pages/Account'))
+const AdminApp = lazy(() => import('./admin/AdminApp'))
 
 const pages = (
   <>
@@ -38,6 +39,7 @@ export default function App() {
   return (
     <Suspense fallback={null}>
       <Routes>
+        <Route path="/admin/*" element={<AdminApp />} />
         <Route path="/" element={<Layout lang="ru" />}>{pages}</Route>
         <Route path="/kk" element={<Layout lang="kk" />}>{pages}</Route>
       </Routes>
