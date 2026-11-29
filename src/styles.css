@@ -1,6 +1,6 @@
 :root{
   --font-body:'Onest Variable','Onest',system-ui,sans-serif;
-  --font-head:'Literata Variable','Literata',Georgia,serif;
+  --font-head:'Cormorant Variable','Cormorant',Georgia,serif;
   --bg:#E9EAE6;--surface:#F3F3F0;--ink:#1F2226;--muted:#5B6168;--line:rgba(31,34,38,.15);
   --accent:#8A5A2B;--wall:#DADCD7;--floor:#C5C8C2;--top:#F1F1EE;
   --band-bg:#1F2226;--band-fg:#ECECE8;--band-muted:#A9AFB5;--band-line:rgba(236,236,232,.22);
@@ -21,10 +21,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 main:focus{outline:none}
 body::before{content:"";position:fixed;inset:0 -25%;z-index:-1;pointer-events:none;background:linear-gradient(105deg,transparent 34%,var(--daylight) 50%,transparent 66%);animation:daylight 80s ease-in-out infinite alternate;will-change:transform}
 @keyframes daylight{from{transform:translateX(-7%)}to{transform:translateX(7%)}}
-h1,h2,h3{font-family:var(--font-head);font-weight:600;line-height:1.1;letter-spacing:-.015em;margin:0}
-h1{font-size:clamp(2.3rem,5.6vw,4.3rem)}
-h2{font-size:clamp(1.65rem,3.3vw,2.5rem)}
-h3{font-size:1.2rem;line-height:1.25}
+h1,h2,h3{font-family:var(--font-head);font-weight:500;line-height:1.04;letter-spacing:-.02em;margin:0}
+h1{font-size:clamp(2.9rem,7.4vw,5.8rem)}
+h2{font-size:clamp(2.1rem,4.4vw,3.4rem)}
+h3{font:600 1.15rem/1.3 var(--font-body);letter-spacing:0}
 p{margin:0 0 1rem}
 .lead{font-size:clamp(1.05rem,1.6vw,1.25rem);line-height:1.6;color:var(--muted);max-width:56ch}
 .wrap{width:min(100% - 2.5rem,var(--maxw));margin-inline:auto}
@@ -36,7 +36,7 @@ p{margin:0 0 1rem}
 .header{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 82%,transparent);border-bottom:1px solid var(--line)}
 @supports (backdrop-filter:blur(1px)){.header{backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4)}}
 .header-inner{width:min(100% - 2.5rem,var(--maxw));margin-inline:auto;height:68px;display:flex;align-items:center;gap:2rem}
-.brand{display:inline-flex;align-items:center;gap:.65rem;text-decoration:none;font:600 1.05rem var(--font-head);letter-spacing:-.01em}
+.brand{display:inline-flex;align-items:center;gap:.65rem;text-decoration:none;font:600 1.02rem var(--font-body);letter-spacing:-.01em}
 .brand-name span{font-weight:400;color:var(--muted)}
 .brand-mark{width:26px;height:26px;display:grid;grid-template-columns:1fr 1fr;gap:3px}
 .brand-mark i{background:var(--accent);border-radius:1px}
@@ -68,13 +68,13 @@ p{margin:0 0 1rem}
 .page-top{padding-top:clamp(2.5rem,6vw,4.5rem)}
 .section-head{display:grid;grid-template-columns:1fr 1fr;gap:2rem;align-items:end;margin-bottom:2.5rem}
 .section-head p{color:var(--muted);margin:0;max-width:46ch}
-.subhead{font-size:1.35rem;margin:2.5rem 0 1rem}
+.subhead{font:600 1.2rem/1.3 var(--font-body);letter-spacing:0;margin:2.5rem 0 1rem}
 .notice{background:var(--surface);border:1px solid var(--line);padding:.9rem 1.1rem;border-radius:var(--radius);color:var(--muted)}
 .band{background:var(--band-bg);color:var(--band-fg)}
 .band .lead{color:var(--band-muted)}
 .band .btn-primary{background:var(--band-fg);color:var(--band-bg)}
 .band .btn-ghost{border-color:var(--band-line);color:var(--band-fg)}
-.prose h2{font-size:1.4rem;margin:2rem 0 .6rem}
+.prose h2{font:600 1.2rem/1.3 var(--font-body);letter-spacing:0;margin:2rem 0 .6rem}
 
 /* hero */
 .hero{padding:clamp(2.5rem,6vw,5rem) 0 clamp(3rem,7vw,6rem)}
@@ -94,6 +94,11 @@ p{margin:0 0 1rem}
 .stage-art{width:100%;height:auto;display:block;border-radius:4px}
 .stage figcaption{margin-top:.8rem;font-size:.88rem;color:var(--muted);max-width:44ch}
 
+/* 3D-шкаф */
+.stage-3d{position:relative;width:100%;aspect-ratio:5/4;border-radius:4px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--wall) 70%,#fff),var(--wall));touch-action:pan-y}
+.stage-3d canvas{display:block;touch-action:pan-y}
+.stage-toggle{margin-left:.8rem;background:none;border-top:0;border-left:0;border-right:0;font:600 .88rem var(--font-body);color:var(--ink);cursor:pointer}
+
 /* панели-иллюстрации */
 .panel-art .pa-wall{fill:var(--wall)}
 .panel-art .pa-floor{fill:var(--floor)}
@@ -111,13 +116,13 @@ p{margin:0 0 1rem}
 .index-list a{display:grid;grid-template-columns:84px minmax(0,1fr) minmax(0,1.5fr) auto;gap:1.5rem;align-items:center;padding:1.1rem 0;border-bottom:1px solid var(--line);text-decoration:none}
 .index-list a:hover .index-name{color:var(--accent)}
 .index-thumb{width:84px;height:63px;border-radius:3px}
-.index-name{font:600 1.3rem var(--font-head);letter-spacing:-.01em}
+.index-name{font:600 1.2rem var(--font-body);letter-spacing:-.01em}
 .index-desc{color:var(--muted);font-size:.95rem}
 
 /* процесс */
 .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:2rem;counter-reset:step}
 .steps li{counter-increment:step;border-top:2px solid var(--ink);padding-top:1rem}
-.steps li::before{content:counter(step);display:block;font:600 2.4rem/1 var(--font-head);color:var(--accent);margin-bottom:1rem}
+.steps li::before{content:counter(step);display:block;font:500 3.4rem/1 var(--font-head);color:var(--accent);margin-bottom:.8rem}
 .steps h3{margin-bottom:.5rem}
 .steps p{color:var(--muted);margin:0}
 .about-split{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:start}
@@ -151,7 +156,7 @@ p{margin:0 0 1rem}
 .tiles{list-style:none;margin:2.5rem 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:2.5rem 2rem}
 .tiles a{text-decoration:none;display:block}
 .tile-art{width:100%;height:auto;border-radius:4px;margin-bottom:1rem}
-.tiles h2{font-size:1.35rem;margin-bottom:.4rem}
+.tiles h2{font:600 1.2rem/1.3 var(--font-body);letter-spacing:0;margin-bottom:.4rem}
 .tiles a:hover h2{color:var(--accent)}
 .tiles p{color:var(--muted);font-size:.95rem;margin:0}
 .category-head{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center}
@@ -163,10 +168,10 @@ p{margin:0 0 1rem}
 
 /* кабинет и вход */
 .auth-wrap{max-width:440px;margin-inline:auto}
-.auth-wrap h1{margin-bottom:1.5rem;font-size:clamp(2rem,4vw,2.6rem)}
+.auth-wrap h1{margin-bottom:1.5rem;font-size:clamp(2.4rem,5vw,3.4rem)}
 .account-grid{display:grid;grid-template-columns:1fr 1fr;gap:2rem 4rem;align-items:start}
 .account-head{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
-.account-head h1{font-size:clamp(2rem,4vw,2.8rem)}
+.account-head h1{font-size:clamp(2.4rem,5vw,3.6rem)}
 .stack{display:grid;gap:1.5rem}
 .stack .subhead,.account-grid .subhead{margin-top:0}
 .inq{grid-column:1/-1}
