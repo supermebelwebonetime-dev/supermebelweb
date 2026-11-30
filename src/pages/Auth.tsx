@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Seo from '../components/Seo'
+import ConsentCheck from '../components/ConsentCheck'
 import { useLang } from '../i18n/LangContext'
 import { useAuth } from '../lib/AuthContext'
 import { safeNext } from '../lib/paths'
@@ -34,6 +35,8 @@ export function Login() {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [unconfirmed, setUnconfirmed] = useState(false)
+  const [resent, setResent] = useState(false)
 
   useEffect(() => {
     if (user) navigate(next ?? to('/account'), { replace: true })
@@ -44,9 +47,24 @@ export function Login() {
     if (!supabase || busy) return
     setBusy(true)
     setError('')
+    setUnconfirmed(false)
+    setResent(false)
     const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     setBusy(false)
-    if (err) setError(t.auth.loginError)
+    if (!err) return
+    if (err.code === 'email_not_confirmed') setUnconfirmed(true)
+    else setError(t.auth.loginError)
+  }
+
+  const resend = async () => {
+    if (!supabase) return
+    const { error: err } = await supabase.auth.resend({
+      type: 'signup',
+      email: email.trim(),
+      options: { emailRedirectTo: `${window.location.origin}${to('/login')}` }
+    })
+    if (err) setError(t.auth.errGeneric)
+    else setResent(true)
   }
 
   return (
@@ -55,6 +73,13 @@ export function Login() {
         <label><span>{t.auth.email}</span><input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required /></label>
         <label><span>{t.auth.password}</span><input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></label>
         {error && <p className="form-error" role="alert">{error}</p>}
+        {unconfirmed && (
+          <>
+            <p className="form-error" role="alert">{t.auth.errNotConfirmed}</p>
+            <button className="btn btn-ghost" type="button" onClick={() => void resend()} disabled={resent}>{t.auth.resend}</button>
+          </>
+        )}
+        {resent && <p className="form-note" role="status">{t.auth.resendDone}</p>}
         <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? t.auth.loginBusy : t.auth.loginSubmit}</button>
         <p className="form-note"><Link to={to('/forgot')}>{t.auth.forgot}</Link></p>
         <p className="form-note">{t.auth.noAccount} <Link to={to('/register')}>{t.auth.registerLink}</Link></p>
@@ -71,19 +96,21 @@ export function Register() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
+  const [consent, setConsent] = useState(false)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!supabase || busy) return
     if (!EMAIL_RE.test(email.trim())) return setError(t.auth.errEmail)
     if (password.length < 8) return setError(t.auth.errShortPassword)
+    if (!consent) return setError(t.form.errConsent)
     setBusy(true)
     setError('')
     const { error: err } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: {
-        data: { display_name: name.trim().slice(0, 100), locale: lang },
+        data: { display_name: name.trim().slice(0, 100), locale: lang, consent_at: new Date().toISOString() },
         emailRedirectTo: `${window.location.origin}${to('/login')}`
       }
     })
@@ -101,6 +128,7 @@ export function Register() {
           <label><span>{t.auth.name}</span><input value={name} onChange={e => setName(e.target.value)} maxLength={100} autoComplete="name" /></label>
           <label><span>{t.auth.email}</span><input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required /></label>
           <label><span>{t.auth.password}</span><input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" minLength={8} required /><small>{t.auth.passwordHint}</small></label>
+          <ConsentCheck checked={consent} onChange={setConsent} invalid={Boolean(error) && !consent} />
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? t.auth.registerBusy : t.auth.registerSubmit}</button>
           <p className="form-note">{t.auth.haveAccount} <Link to={to('/login')}>{t.auth.loginSubmit}</Link></p>
