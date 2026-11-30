@@ -9,6 +9,7 @@ const CategoryPage = lazy(() => import('./pages/Catalog').then(m => ({ default: 
 const About = lazy(() => import('./pages/Static').then(m => ({ default: m.About })))
 const Contacts = lazy(() => import('./pages/Static').then(m => ({ default: m.Contacts })))
 const Privacy = lazy(() => import('./pages/Static').then(m => ({ default: m.Privacy })))
+const Terms = lazy(() => import('./pages/Static').then(m => ({ default: m.Terms })))
 const Thanks = lazy(() => import('./pages/Static').then(m => ({ default: m.Thanks })))
 const Login = lazy(() => import('./pages/Auth').then(m => ({ default: m.Login })))
 const Register = lazy(() => import('./pages/Auth').then(m => ({ default: m.Register })))
@@ -25,6 +26,7 @@ const pages = (
     <Route path="about" element={<About />} />
     <Route path="contacts" element={<Contacts />} />
     <Route path="privacy" element={<Privacy />} />
+    <Route path="terms" element={<Terms />} />
     <Route path="thanks" element={<Thanks />} />
     <Route path="login" element={<Login />} />
     <Route path="register" element={<Register />} />
