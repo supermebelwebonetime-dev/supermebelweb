@@ -1,11 +1,28 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { ArrowRight, MessageCircle } from 'lucide-react'
 import { useLang } from '../i18n/LangContext'
 import { useAuth } from '../lib/AuthContext'
 import { useSettings } from '../lib/SettingsContext'
 import { useCategories } from '../lib/useCategories'
+import { maskPhone, phoneDigits } from '../lib/phone'
+import ConsentCheck from './ConsentCheck'
 import { supabase } from '../lib/supabase'
+
+const DRAFT_KEY = 'smw-inquiry-draft'
+
+function readDraft(): { name: string; phone: string; type: string; description: string } {
+  const empty = { name: '', phone: '', type: '', description: '' }
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY)
+    if (!raw) return empty
+    const o = JSON.parse(raw) as Record<string, unknown>
+    const s = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '')
+    return { name: s(o.name, 100), phone: maskPhone(s(o.phone, 32)), type: s(o.type, 60), description: s(o.description, 2000) }
+  } catch {
+    return empty
+  }
+}
 
 interface Props {
   defaultType?: string
@@ -19,10 +36,13 @@ export default function InquiryForm({ defaultType = '', onDark }: Props) {
   const { items } = useCategories()
   const navigate = useNavigate()
 
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [type, setType] = useState(defaultType)
-  const [description, setDescription] = useState('')
+  const draft = readDraft()
+  const [name, setName] = useState(draft.name)
+  const [phone, setPhone] = useState(draft.phone)
+  const [type, setType] = useState(defaultType || draft.type)
+  const [description, setDescription] = useState(draft.description)
+  const [phoneTouched, setPhoneTouched] = useState(false)
+  const [consent, setConsent] = useState(false)
   const [trap, setTrap] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -31,10 +51,23 @@ export default function InquiryForm({ defaultType = '', onDark }: Props) {
   useEffect(() => {
     if (!profile) return
     setName(n => n || profile.display_name || '')
-    setPhone(p => p || profile.phone || '')
+    setPhone(p => p || (profile.phone ? maskPhone(profile.phone) : ''))
   }, [profile])
 
-  useEffect(() => setType(defaultType), [defaultType])
+  useEffect(() => {
+    if (defaultType) setType(defaultType)
+  }, [defaultType])
+
+  // Черновик хранится только в этой вкладке и пропадает после отправки.
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ name, phone, type, description }))
+    } catch {
+      /* хранилище недоступно */
+    }
+  }, [name, phone, type, description])
+
+  const phoneBad = phoneDigits(phone) !== 10
 
   const waText = () =>
     [
@@ -50,9 +83,12 @@ export default function InquiryForm({ defaultType = '', onDark }: Props) {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
-    const digits = phone.replace(/\D/g, '')
     if (!name.trim()) return setError(t.form.errName)
-    if (digits.length < 10 || digits.length > 15) return setError(t.form.errPhone)
+    if (phoneBad) {
+      setPhoneTouched(true)
+      return setError(t.form.errPhone)
+    }
+    if (!consent) return setError(t.form.errConsent)
 
     setBusy(true)
     setError('')
@@ -68,10 +104,16 @@ export default function InquiryForm({ defaultType = '', onDark }: Props) {
           furnitureType: type,
           description: description.trim(),
           locale: lang,
+          consent: true,
           website: trap
         })
       })
       if (res.ok) {
+        try {
+          sessionStorage.removeItem(DRAFT_KEY)
+        } catch {
+          /* ничего страшного */
+        }
         navigate(to('/thanks'))
         return
       }
@@ -93,7 +135,22 @@ export default function InquiryForm({ defaultType = '', onDark }: Props) {
       </label>
       <label>
         <span>{t.form.phone}</span>
-        <input value={phone} onChange={e => setPhone(e.target.value)} maxLength={32} inputMode="tel" autoComplete="tel" placeholder="+7 777 123 4567" required />
+        <input
+          value={phone}
+          onChange={e => setPhone(maskPhone(e.target.value))}
+          onFocus={() => setPhone(p => p || '+7 (')}
+          onBlur={() => {
+            setPhoneTouched(true)
+            setPhone(p => (phoneDigits(p) === 0 ? '' : p))
+          }}
+          maxLength={18}
+          inputMode="tel"
+          autoComplete="tel"
+          placeholder="+7 (777) 123-45-67"
+          aria-invalid={phoneTouched && phoneBad}
+          required
+        />
+        {phoneTouched && phoneBad && phone !== '' && <small className="field-error" role="alert">{t.form.errPhone}</small>}
       </label>
       <label>
         <span>{t.form.type}</span>
@@ -114,6 +171,7 @@ export default function InquiryForm({ defaultType = '', onDark }: Props) {
           <input tabIndex={-1} autoComplete="off" value={trap} onChange={e => setTrap(e.target.value)} />
         </label>
       </div>
+      <ConsentCheck checked={consent} onChange={setConsent} invalid={Boolean(error) && !consent} />
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="form-actions">
         <button className="btn btn-primary" type="submit" disabled={busy}>
@@ -127,11 +185,6 @@ export default function InquiryForm({ defaultType = '', onDark }: Props) {
           </a>
         )}
       </div>
-      <p className="form-note">
-        {t.form.consentBefore}
-        <Link to={to('/privacy')}>{t.form.consentLink}</Link>
-        {t.form.consentAfter}
-      </p>
     </form>
   )
 }
