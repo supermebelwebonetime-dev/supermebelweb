@@ -2,7 +2,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs'
 
 const site = (process.env.SITE_URL || process.env.URL || 'http://localhost:4173').replace(/\/$/, '')
-const pages = ['/', '/catalog', '/about', '/contacts', '/privacy']
+const pages = ['/', '/catalog', '/about', '/contacts', '/privacy', '/terms']
 const categories = ['kitchens', 'wardrobes', 'dressing-rooms', 'bedrooms', 'kids', 'living-rooms', 'hallways', 'office', 'other']
 const all = [...pages, ...categories.map(c => `/catalog/${c}`)]
 
