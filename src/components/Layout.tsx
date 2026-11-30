@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { Menu, MessageCircle, Moon, Sun, User, X } from 'lucide-react'
+import { Menu, MessageCircle, Moon, Sparkles, Sun, User, X } from 'lucide-react'
 import { LangProvider, useLang } from '../i18n/LangContext'
 import type { Lang } from '../i18n/dict'
 import { SettingsProvider, useSettings } from '../lib/SettingsContext'
 import { AuthProvider, useAuth } from '../lib/AuthContext'
 import { localPath, stripLang } from '../lib/paths'
+import { aiAvailable } from '../lib/aiClient'
+
+const AiChat = lazy(() => import('./AiChat'))
 
 function Brand() {
   const { to } = useLang()
@@ -114,7 +117,10 @@ function Footer() {
         <Brand />
         <p>{t.footer.text}</p>
         <a href={waLink()} target="_blank" rel="noopener noreferrer">{phoneDisplay}</a>
-        <Link to={to('/privacy')}>{t.footer.privacy}</Link>
+        <span className="footer-links">
+          <Link to={to('/terms')}>{t.footer.terms}</Link>
+          <Link to={to('/privacy')}>{t.footer.privacy}</Link>
+        </span>
         <small>© {new Date().getFullYear()} SuperMebelWeb. {t.footer.rights}</small>
       </div>
     </footer>
@@ -124,12 +130,30 @@ function Footer() {
 function FloatingActions() {
   const { t } = useLang()
   const { waLink } = useSettings()
+  const [open, setOpen] = useState(false)
+  const launcher = useRef<HTMLButtonElement>(null)
+  const close = () => {
+    setOpen(false)
+    window.setTimeout(() => launcher.current?.focus(), 0)
+  }
   return (
-    <div className="floating">
-      <a className="fab glass" href={waLink()} target="_blank" rel="noopener noreferrer" aria-label={t.whatsapp} title={t.whatsapp}>
-        <MessageCircle size={22} />
-      </a>
-    </div>
+    <>
+      <div className="floating">
+        {aiAvailable && !open && (
+          <button ref={launcher} type="button" className="fab fab-ai" onClick={() => setOpen(true)} aria-label={t.ai.open} title={t.ai.open}>
+            <Sparkles size={20} />
+          </button>
+        )}
+        <a className="fab fab-wa glass" href={waLink()} target="_blank" rel="noopener noreferrer" aria-label={t.whatsapp} title={t.whatsapp}>
+          <MessageCircle size={22} />
+        </a>
+      </div>
+      {open && (
+        <Suspense fallback={null}>
+          <AiChat onClose={close} />
+        </Suspense>
+      )}
+    </>
   )
 }
 
@@ -139,7 +163,7 @@ function ScrollManager() {
     if (hash) {
       const el = document.getElementById(hash.slice(1))
       if (el) {
-        el.scrollIntoView()
+        el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
         return
       }
     }
