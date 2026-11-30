@@ -58,25 +58,51 @@ export function Contacts() {
   )
 }
 
-export function Privacy() {
+function LegalContacts() {
   const { t } = useLang()
+  const { phoneDisplay, waDigits, supportEmail, ownerName } = useSettings()
+  return (
+    <div>
+      <h2>{t.legal.contact}</h2>
+      <ul className="legal-contacts">
+        {ownerName && <li>{t.legal.owner}: {ownerName}</li>}
+        <li>{t.contacts.city}</li>
+        <li>{t.legal.phone}: <a href={`tel:+${waDigits}`}>{phoneDisplay}</a></li>
+        {supportEmail && <li>{t.legal.email}: <a href={`mailto:${supportEmail}`}>{supportEmail}</a></li>}
+      </ul>
+    </div>
+  )
+}
+
+function LegalPage({ title, updated, sections, desc }: { title: string; updated: string; sections: string[][]; desc: string }) {
   return (
     <>
-      <Seo title={t.privacy.title} description={t.seo.privacyDesc} />
+      <Seo title={title} description={desc} />
       <section className="section page-top">
         <div className="wrap narrow prose">
-          <h1>{t.privacy.title}</h1>
-          <p className="notice">{t.privacy.updated}</p>
-          {t.privacy.sections.map(([h, p]) => (
+          <h1>{title}</h1>
+          <p className="notice">{updated}</p>
+          {sections.map(([h, p], i) => (
             <div key={h}>
-              <h2>{h}</h2>
+              <h2>{i + 1}. {h}</h2>
               <p>{p}</p>
             </div>
           ))}
+          <LegalContacts />
         </div>
       </section>
     </>
   )
+}
+
+export function Privacy() {
+  const { t } = useLang()
+  return <LegalPage title={t.privacy.title} updated={t.privacy.updated} sections={t.privacy.sections} desc={t.seo.privacyDesc} />
+}
+
+export function Terms() {
+  const { t } = useLang()
+  return <LegalPage title={t.terms.title} updated={t.terms.updated} sections={t.terms.sections} desc={t.seo.termsDesc} />
 }
 
 export function Thanks() {
