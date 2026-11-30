@@ -168,15 +168,19 @@ export function Audit() {
 export function Settings() {
   const [phone, setPhone] = useState('')
   const [address, setAddress] = useState('')
+  const [email, setEmail] = useState('')
+  const [owner, setOwner] = useState('')
   const [msg, setMsg] = useState('')
 
   useEffect(() => {
     void (async () => {
-      const { data } = await db.from('site_settings').select('key, value').in('key', ['whatsapp_phone', 'address'])
+      const { data } = await db.from('site_settings').select('key, value').in('key', ['whatsapp_phone', 'address', 'support_email', 'owner_name'])
       for (const r of data ?? []) {
         if (typeof r.value !== 'string') continue
         if (r.key === 'whatsapp_phone') setPhone(r.value)
         if (r.key === 'address') setAddress(r.value)
+        if (r.key === 'support_email') setEmail(r.value)
+        if (r.key === 'owner_name') setOwner(r.value)
       }
     })()
   }, [])
@@ -185,10 +189,12 @@ export function Settings() {
     e.preventDefault()
     const digits = phone.replace(/\D/g, '')
     if (digits.length < 10 || digits.length > 15) return setMsg('Телефон: от 10 до 15 цифр, например 77771234567.')
-    const rows = [{ key: 'whatsapp_phone', value: digits }, ...(address.trim() ? [{ key: 'address', value: address.trim().slice(0, 200) }] : [])]
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) return setMsg('Почта указана неверно.')
+    const optional: [string, string][] = [['address', address.trim().slice(0, 200)], ['support_email', email.trim().slice(0, 200)], ['owner_name', owner.trim().slice(0, 150)]]
+    const rows = [{ key: 'whatsapp_phone', value: digits }, ...optional.filter(([, v]) => v).map(([key, value]) => ({ key, value }))]
     const { error } = await db.from('site_settings').upsert(rows, { onConflict: 'key' })
     if (error) return setMsg('Не сохранилось.')
-    if (!address.trim()) await db.from('site_settings').delete().eq('key', 'address')
+    for (const [key, v] of optional) if (!v) await db.from('site_settings').delete().eq('key', key)
     setMsg('Сохранено. На сайте изменится после обновления страницы.')
     void logAction('settings_update', 'settings', undefined, { keys: rows.map(r => r.key) })
   }
@@ -199,6 +205,8 @@ export function Settings() {
       <form className="form adm-narrow" onSubmit={save}>
         <label><span>Телефон и WhatsApp (цифры, с кодом страны)</span><input value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" maxLength={20} /></label>
         <label><span>Адрес мастерской (пусто: на сайте будет «сообщим при обращении»)</span><input value={address} onChange={e => setAddress(e.target.value)} maxLength={200} /></label>
+        <label><span>Почта для обращений (показывается в политике и соглашении)</span><input type="email" value={email} onChange={e => setEmail(e.target.value)} maxLength={200} /></label>
+        <label><span>Владелец сайта: ФИО или название организации (показывается в политике и соглашении)</span><input value={owner} onChange={e => setOwner(e.target.value)} maxLength={150} /></label>
         {msg && <p className="form-note" role="status">{msg}</p>}
         <button className="btn btn-primary" type="submit">Сохранить</button>
       </form>
