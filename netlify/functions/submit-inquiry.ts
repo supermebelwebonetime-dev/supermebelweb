@@ -38,6 +38,9 @@ export default async (req: Request, context: { ip?: string }) => {
   // Ловушка для ботов: человек это поле не видит и не заполняет.
   if (typeof body.website === 'string' && body.website.length > 0) return json(200, { ok: true })
 
+  // Без явного согласия заявку не принимаем: проверка на сервере, а не только в браузере.
+  if (body.consent !== true) return json(400, { error: 'consent' })
+
   const name = text(body.name, 100)
   const phone = text(body.phone, 32)
   const description = text(body.description, 2000)
@@ -86,6 +89,7 @@ export default async (req: Request, context: { ip?: string }) => {
     description,
     locale,
     ip_hash: ipHash,
+    consent_at: new Date().toISOString(),
     status: 'new'
   })
   if (error) return json(500, { error: 'server_error' })
