@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type TouchEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import Seo from '../components/Seo'
@@ -8,6 +8,8 @@ import { useLang } from '../i18n/LangContext'
 import { FINISH_COLORS } from '../i18n/dict'
 import { useCategories } from '../lib/useCategories'
 import { supabase } from '../lib/supabase'
+import Lightbox, { type Shot } from '../components/Lightbox'
+import { coverFor } from '../data/covers'
 import NotFound from './NotFound'
 
 export function Catalog() {
@@ -25,7 +27,11 @@ export function Catalog() {
             {items.map((c, i) => (
               <li key={c.slug}>
                 <Link to={to(`/catalog/${c.slug}`)}>
-                  <PanelArt kind={kindFor(c.slug)} color={FINISH_COLORS[i % FINISH_COLORS.length]} className="tile-art" />
+                  {coverFor(c.slug) ? (
+                    <img className="tile-art tile-photo" src={coverFor(c.slug)} alt="" loading="lazy" decoding="async" />
+                  ) : (
+                    <PanelArt kind={kindFor(c.slug)} color={FINISH_COLORS[i % FINISH_COLORS.length]} className="tile-art" />
+                  )}
                   <h2>{lang === 'kk' ? c.name_kk : c.name_ru}</h2>
                   <p>{lang === 'kk' ? c.description_kk : c.description_ru}</p>
                 </Link>
@@ -45,67 +51,6 @@ interface Project {
   description_ru: string
   description_kk: string
   images: string[]
-}
-
-interface Shot {
-  src: string
-  alt: string
-}
-
-function Lightbox({ shots, index, onIndex, onClose }: { shots: Shot[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
-  const { t } = useLang()
-  const closeRef = useRef<HTMLButtonElement>(null)
-  const startX = useRef<number | null>(null)
-  const count = shots.length
-  const go = useCallback((d: number) => onIndex((index + d + count) % count), [index, count, onIndex])
-
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null
-    closeRef.current?.focus()
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = prevOverflow
-      opener?.focus()
-    }
-  }, [])
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-      else if (e.key === 'ArrowLeft') go(-1)
-      else if (e.key === 'ArrowRight') go(1)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [go, onClose])
-
-  const touchStart = (e: TouchEvent) => {
-    startX.current = e.touches[0]?.clientX ?? null
-  }
-  const touchEnd = (e: TouchEvent) => {
-    const x0 = startX.current
-    startX.current = null
-    const x1 = e.changedTouches[0]?.clientX
-    if (x0 == null || x1 == null || count < 2) return
-    if (x1 - x0 > 50) go(-1)
-    else if (x0 - x1 > 50) go(1)
-  }
-
-  const shot = shots[index]
-  return (
-    <div className="lightbox" role="dialog" aria-modal="true" aria-label={`${t.catalog.photo} ${index + 1} / ${count}`} onClick={onClose} onTouchStart={touchStart} onTouchEnd={touchEnd}>
-      <img src={shot.src} alt={shot.alt} onClick={e => e.stopPropagation()} />
-      <button ref={closeRef} type="button" className="lb-btn lb-close" onClick={onClose} aria-label={t.catalog.close}>✕</button>
-      {count > 1 && (
-        <>
-          <button type="button" className="lb-btn lb-prev" onClick={e => { e.stopPropagation(); go(-1) }} aria-label={t.catalog.prev}>‹</button>
-          <button type="button" className="lb-btn lb-next" onClick={e => { e.stopPropagation(); go(1) }} aria-label={t.catalog.next}>›</button>
-          <span className="lb-count">{index + 1} / {count}</span>
-        </>
-      )}
-    </div>
-  )
 }
 
 export function CategoryPage() {
@@ -152,7 +97,11 @@ export function CategoryPage() {
               <p className="lead">{desc}</p>
               <a className="btn btn-primary" href="#order">{t.catalog.order}<ArrowRight size={18} /></a>
             </div>
-            <PanelArt kind={kindFor(cat.slug)} color={FINISH_COLORS[idx % FINISH_COLORS.length]} className="category-art" />
+            {coverFor(cat.slug) ? (
+              <img className="category-art tile-photo" src={coverFor(cat.slug)} alt="" decoding="async" />
+            ) : (
+              <PanelArt kind={kindFor(cat.slug)} color={FINISH_COLORS[idx % FINISH_COLORS.length]} className="category-art" />
+            )}
           </div>
 
           <h2 className="subhead">{t.catalog.projects}</h2>
