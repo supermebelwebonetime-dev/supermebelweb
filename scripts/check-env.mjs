@@ -15,13 +15,13 @@ if (leaked.length > 0) {
   process.exit(1)
 }
 
-const publicNeeded = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY']
-const serverNeeded = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'INQUIRY_SALT', 'SITE_URL']
-const missing = [...publicNeeded, ...serverNeeded].filter(n => !String(env[n] ?? '').trim())
+// Секретных переменных на хостинге сайта больше не нужно: ключи лежат в Supabase (Edge Functions → Secrets).
+const needed = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY']
+const missing = needed.filter(n => !String(env[n] ?? '').trim())
 
 if (missing.length > 0) {
   console.warn(`\nВнимание: не заданы переменные: ${missing.join(', ')}.`)
-  console.warn('Сайт соберётся, но вход, заявки или защита от чужих форм могут не работать.\n')
+  console.warn('Сайт соберётся, но вход, заявки и ИИ-чат работать не будут.\n')
 } else {
   console.log('Переменные окружения: всё на месте, секретов в VITE_* нет.')
 }
