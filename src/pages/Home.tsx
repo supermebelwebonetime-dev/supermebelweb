@@ -7,6 +7,8 @@ import InquiryForm from '../components/InquiryForm'
 import { useLang } from '../i18n/LangContext'
 import { FINISH_COLORS } from '../i18n/dict'
 import { useCategories } from '../lib/useCategories'
+import Lightbox from '../components/Lightbox'
+import { coverFor, WORKS } from '../data/covers'
 
 const Wardrobe3D = lazy(() => import('../components/Wardrobe3D'))
 
@@ -25,6 +27,7 @@ export default function Home() {
   const [finish, setFinish] = useState(0)
   const [open, setOpen] = useState(false)
   const [use3d, setUse3d] = useState(false)
+  const [shot, setShot] = useState<number | null>(null)
 
   // 3D подгружаем после первой отрисовки, чтобы не задерживать главный экран.
   useEffect(() => {
@@ -79,6 +82,27 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="section works" id="works">
+        <div className="wrap">
+          <div className="section-head">
+            <h2>{t.works.title}</h2>
+            <p>{t.works.text}</p>
+          </div>
+          <ul className="works-grid">
+            {WORKS.map((src, i) => (
+              <li key={src}>
+                <button type="button" onClick={() => setShot(i)} aria-label={`${t.catalog.photo} ${i + 1}: ${t.works.alts[i]}`}>
+                  <img src={src} alt="" loading="lazy" decoding="async" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+      {shot !== null && (
+        <Lightbox shots={WORKS.map((src, i) => ({ src, alt: t.works.alts[i] }))} index={shot} onIndex={setShot} onClose={() => setShot(null)} />
+      )}
+
       <section className="section" id="catalog">
         <div className="wrap">
           <div className="section-head">
@@ -89,7 +113,11 @@ export default function Home() {
             {items.map((c, i) => (
               <li key={c.slug}>
                 <Link to={to(`/catalog/${c.slug}`)}>
-                  <PanelArt kind={kindFor(c.slug)} color={FINISH_COLORS[i % FINISH_COLORS.length]} className="index-thumb" />
+                  {coverFor(c.slug) ? (
+                    <img className="index-thumb tile-photo" src={coverFor(c.slug)} alt="" loading="lazy" decoding="async" />
+                  ) : (
+                    <PanelArt kind={kindFor(c.slug)} color={FINISH_COLORS[i % FINISH_COLORS.length]} className="index-thumb" />
+                  )}
                   <span className="index-name">{lang === 'kk' ? c.name_kk : c.name_ru}</span>
                   <span className="index-desc">{lang === 'kk' ? c.description_kk : c.description_ru}</span>
                   <ArrowRight size={18} aria-hidden="true" />
