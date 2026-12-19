@@ -8,6 +8,7 @@ import { useCategories } from '../lib/useCategories'
 import { maskPhone, phoneDigits } from '../lib/phone'
 import ConsentCheck from './ConsentCheck'
 import { supabase } from '../lib/supabase'
+import { SUPABASE_KEY, SUPABASE_URL } from '../lib/config'
 
 const DRAFT_KEY = 'smw-inquiry-draft'
 
@@ -95,9 +96,10 @@ export default function InquiryForm({ defaultType = '', onDark }: Props) {
     setShowWa(false)
     try {
       const token = supabase ? (await supabase.auth.getSession()).data.session?.access_token : undefined
-      const res = await fetch('/api/inquiry', {
+      if (!SUPABASE_URL) throw new Error('not_configured')
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/submit-inquiry`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        headers: { 'Content-Type': 'application/json', ...(SUPABASE_KEY ? { apikey: SUPABASE_KEY } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({
           name: name.trim(),
           phone: phone.trim(),
