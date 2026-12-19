@@ -94,6 +94,16 @@ p{margin:0 0 1rem}
 .stage-art{width:100%;height:auto;display:block;border-radius:4px}
 .stage figcaption{margin-top:.8rem;font-size:.88rem;color:var(--muted);max-width:44ch}
 
+/* примеры изделий и фото-обложки */
+.works-grid{list-style:none;margin:0;padding:0;columns:3 240px;column-gap:1rem}
+.works-grid li{break-inside:avoid;margin:0 0 1rem}
+.works-grid button{display:block;width:100%;padding:0;border:0;background:var(--surface);border-radius:4px;overflow:hidden;cursor:zoom-in}
+.works-grid img{display:block;width:100%;height:auto;transition:transform .4s ease}
+.works-grid button:hover img{transform:scale(1.03)}
+.tile-photo{object-fit:cover;background:var(--surface)}
+.tiles .tile-photo{aspect-ratio:4/3;height:auto}
+.category-art.tile-photo{aspect-ratio:4/3;height:auto;max-height:440px}
+
 /* 3D-шкаф */
 .stage-3d{position:relative;width:100%;aspect-ratio:5/4;border-radius:4px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--wall) 70%,#fff),var(--wall));touch-action:pan-y}
 .stage-3d canvas{display:block;touch-action:pan-y}
