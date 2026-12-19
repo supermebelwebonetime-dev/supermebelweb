@@ -18,6 +18,8 @@ interface AuthValue {
   user: User | null
   profile: Profile | null
   isAdmin: boolean
+  adminVerified: boolean
+  refreshAdminVerification: () => Promise<void>
   /** true, когда проверка прав администратора завершена */
   checked: boolean
   refreshProfile: () => Promise<void>
@@ -31,6 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(Boolean(supabase))
   const [profile, setProfile] = useState<Profile | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [adminVerified, setAdminVerified] = useState(false)
   const [checked, setChecked] = useState(false)
   const userId = session?.user.id ?? null
 
@@ -55,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!supabase || !userId) {
       setProfile(null)
       setIsAdmin(false)
+      setAdminVerified(false)
       setChecked(true)
       return
     }
@@ -62,8 +66,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       supabase.from('profiles').select('id, display_name, phone, preferred_locale, email, created_at').eq('id', userId).maybeSingle(),
       supabase.from('admin_members').select('user_id').eq('user_id', userId).maybeSingle()
     ])
+    const admin = Boolean(a.data)
     setProfile((p.data as Profile | null) ?? null)
-    setIsAdmin(Boolean(a.data))
+    setIsAdmin(admin)
+    if (admin) {
+      const { data, error } = await supabase.functions.invoke('admin-2fa', { body: { action: 'status' } })
+      setAdminVerified(!error && data?.verified === true)
+    } else {
+      setAdminVerified(false)
+    }
     setChecked(true)
   }, [userId])
 
@@ -71,6 +82,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setChecked(false)
     void load()
   }, [load])
+
+  const refreshAdminVerification = useCallback(async () => {
+    if (!supabase || !userId || !isAdmin) {
+      setAdminVerified(false)
+      return
+    }
+    const { data, error } = await supabase.functions.invoke('admin-2fa', { body: { action: 'status' } })
+    setAdminVerified(!error && data?.verified === true)
+  }, [userId, isAdmin])
 
   const value = useMemo<AuthValue>(
     () => ({
@@ -80,13 +100,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       profile,
       isAdmin,
+      adminVerified,
+      refreshAdminVerification,
       checked,
       refreshProfile: load,
       signOut: async () => {
         if (supabase) await supabase.auth.signOut()
       }
     }),
-    [loading, session, profile, isAdmin, checked, load]
+    [loading, session, profile, isAdmin, adminVerified, refreshAdminVerification, checked, load]
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
