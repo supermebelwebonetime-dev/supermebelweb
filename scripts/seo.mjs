@@ -1,7 +1,8 @@
-// Создаёт sitemap.xml и robots.txt после сборки. Адрес берётся из SITE_URL или из URL, который задаёт Netlify.
-import { writeFileSync, mkdirSync } from 'node:fs'
+// Создаёт sitemap.xml и robots.txt после сборки.
+// Адрес берётся из SITE_URL, иначе из переменных хостинга: URL (Netlify) или CF_PAGES_URL (Cloudflare Pages).
+import { copyFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs'
 
-const site = (process.env.SITE_URL || process.env.URL || 'http://localhost:4173').replace(/\/$/, '')
+const site = (process.env.SITE_URL || process.env.URL || process.env.CF_PAGES_URL || 'http://localhost:4173').replace(/\/$/, '')
 const pages = ['/', '/catalog', '/about', '/contacts', '/privacy', '/terms']
 const categories = ['kitchens', 'wardrobes', 'dressing-rooms', 'bedrooms', 'kids', 'living-rooms', 'hallways', 'office', 'other']
 const all = [...pages, ...categories.map(c => `/catalog/${c}`)]
@@ -31,3 +32,10 @@ writeFileSync(
   `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /account\nDisallow: /api/\n\nSitemap: ${site}/sitemap.xml\n`
 )
 console.log(`sitemap.xml и robots.txt созданы для ${site}`)
+
+// Только для GitHub Pages: он отдаёт 404.html на неизвестные адреса, поэтому копируем в него главную страницу.
+// На других хостингах файл не нужен и вреден: ответ 404 получили бы все внутренние страницы.
+if (process.env.PAGES_TARGET === 'github' && existsSync('dist/index.html')) {
+  copyFileSync('dist/index.html', 'dist/404.html')
+  console.log('404.html создан для GitHub Pages')
+}
