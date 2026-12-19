@@ -1,3 +1,4 @@
+
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')
@@ -221,8 +222,7 @@ Deno.serve(async req => {
       p_user_id: user.id,
       p_session_id: sessionId,
       p_code_hash: await hashCode(pepper, user.id, sessionId, code),
-      p_expires_at: new Date(now.getTime() + CODE_TTL_MS).toISOString(),
-      p_last_sent_at: now.toISOString()
+      p_expires_at: new Date(now.getTime() + CODE_TTL_MS).toISOString()
     })
 
     if (reserveError) return json(503, { error: 'server_error' }, origin, allowed)
