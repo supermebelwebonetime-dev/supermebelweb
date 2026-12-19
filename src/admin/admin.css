@@ -2,9 +2,10 @@
 .adm-side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:1.2rem;padding:1.2rem;background:var(--surface);border-right:1px solid var(--line)}
 .adm-brand{font-weight:600}
 .adm-side nav{display:grid;gap:.15rem}
-.adm-side nav a{padding:.55rem .7rem;border-radius:var(--radius);text-decoration:none;color:var(--muted)}
-.adm-side nav a:hover{color:var(--ink)}
-.adm-side nav a.active{background:var(--line);color:var(--ink);font-weight:600}
+.adm-side nav button{padding:.55rem .7rem;border-radius:var(--radius);border:0;background:transparent;text-align:left;font-size:1rem;cursor:pointer;color:var(--muted)}
+.adm-side nav button:hover{color:var(--ink)}
+.adm-side nav button.active{background:var(--line);color:var(--ink);font-weight:600}
+.adm-overlay{position:fixed;inset:0;z-index:300;background:var(--bg);overflow:auto}
 .adm-user{margin-top:auto;display:grid;gap:.5rem}
 .adm-user small{color:var(--muted);overflow-wrap:anywhere}
 .adm-main{padding:2rem clamp(1rem,3vw,2.5rem) 4rem;width:100%;max-width:1100px}
