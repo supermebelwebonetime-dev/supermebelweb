@@ -27,7 +27,7 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
 
 export function Login() {
   const { t, to } = useLang()
-  const { user } = useAuth()
+  const { user, isAdmin, checked } = useAuth()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const next = safeNext(params.get('next'))
@@ -39,8 +39,8 @@ export function Login() {
   const [resent, setResent] = useState(false)
 
   useEffect(() => {
-    if (user) navigate(next ?? to('/account'), { replace: true })
-  }, [user, next, navigate, to])
+    if (user && checked) navigate(isAdmin ? '/control' : (next ?? to('/account')), { replace: true })
+  }, [user, isAdmin, checked, next, navigate, to])
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -90,13 +90,22 @@ export function Login() {
 
 export function Register() {
   const { lang, t, to } = useLang()
+  const { user } = useAuth()
+  const navigate = useNavigate()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [done, setDone] = useState(false)
+  const [step, setStep] = useState<'form' | 'code'>('form')
+  const [code, setCode] = useState('')
+  const [resent, setResent] = useState(false)
   const [consent, setConsent] = useState(false)
+  const redirect = `${window.location.origin}${to('/login')}`
+
+  useEffect(() => {
+    if (user) navigate(to('/account'), { replace: true })
+  }, [user, navigate, to])
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -111,18 +120,48 @@ export function Register() {
       password,
       options: {
         data: { display_name: name.trim().slice(0, 100), locale: lang, consent_at: new Date().toISOString() },
-        emailRedirectTo: `${window.location.origin}${to('/login')}`
+        emailRedirectTo: redirect
       }
     })
     setBusy(false)
     if (err) setError(t.auth.registerError)
-    else setDone(true)
+    else setStep('code')
+  }
+
+  const verify = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!supabase || busy) return
+    const token = code.replace(/\D/g, '')
+    if (token.length < 6) return setError(t.auth.codeError)
+    setBusy(true)
+    setError('')
+    const { error: err } = await supabase.auth.verifyOtp({ email: email.trim(), token, type: 'signup' })
+    setBusy(false)
+    if (err) setError(t.auth.codeError)
+  }
+
+  const resend = async () => {
+    if (!supabase) return
+    setError('')
+    const { error: err } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: redirect } })
+    if (err) setError(t.auth.errGeneric)
+    else setResent(true)
   }
 
   return (
     <Shell title={t.auth.registerTitle}>
-      {done ? (
-        <p className="notice" role="status">{t.auth.registerDone}</p>
+      {step === 'code' ? (
+        <form className="form" onSubmit={verify} noValidate>
+          <p>{t.auth.codeSent}<b>{email.trim()}</b>. {t.auth.codeHint}</p>
+          <label>
+            <span>{t.auth.code}</span>
+            <input value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))} inputMode="numeric" autoComplete="one-time-code" maxLength={8} placeholder="123456" required />
+          </label>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          {resent && <p className="form-note" role="status">{t.auth.resendDone}</p>}
+          <button className="btn btn-primary" type="submit" disabled={busy}>{t.auth.codeSubmit}</button>
+          <button className="btn btn-ghost" type="button" onClick={() => void resend()}>{t.auth.resendCode}</button>
+        </form>
       ) : (
         <form className="form" onSubmit={submit} noValidate>
           <label><span>{t.auth.name}</span><input value={name} onChange={e => setName(e.target.value)} maxLength={100} autoComplete="name" /></label>
