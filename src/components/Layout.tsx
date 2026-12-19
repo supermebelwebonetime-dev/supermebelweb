@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { Menu, MessageCircle, Moon, Sparkles, Sun, User, X } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router-dom'
+import { Menu, MessageCircle, Moon, Shield, Sparkles, Sun, User, X } from 'lucide-react'
 import { LangProvider, useLang } from '../i18n/LangContext'
 import type { Lang } from '../i18n/dict'
 import { SettingsProvider, useSettings } from '../lib/SettingsContext'
@@ -9,6 +9,7 @@ import { localPath, stripLang } from '../lib/paths'
 import { aiAvailable } from '../lib/aiClient'
 
 const AiChat = lazy(() => import('./AiChat'))
+const AdminShell = lazy(() => import('../admin/AdminApp').then(m => ({ default: m.AdminShell })))
 
 function Brand() {
   const { to } = useLang()
@@ -65,9 +66,9 @@ function LangSwitch() {
   )
 }
 
-function Header() {
+function Header({ onAdmin }: { onAdmin: () => void }) {
   const { t, to } = useLang()
-  const { user } = useAuth()
+  const { user, isAdmin } = useAuth()
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
 
@@ -96,6 +97,11 @@ function Header() {
         <div className="header-tools">
           <LangSwitch />
           <ThemeToggle />
+          {isAdmin && (
+            <button type="button" className="icon-btn" onClick={onAdmin} aria-label={t.adminMode} title={t.adminMode}>
+              <Shield size={18} />
+            </button>
+          )}
           <Link className="icon-btn" to={to(user ? '/account' : '/login')} aria-label={user ? t.account : t.login} title={user ? t.account : t.login}>
             <User size={18} />
           </Link>
@@ -132,6 +138,16 @@ function FloatingActions() {
   const { waLink } = useSettings()
   const [open, setOpen] = useState(false)
   const launcher = useRef<HTMLButtonElement>(null)
+  const [params, setParams] = useSearchParams()
+
+  // Ссылка вида /aichat открывает сайт сразу с окном ИИ-помощника
+  useEffect(() => {
+    if (params.get('chat') !== '1') return
+    if (aiAvailable) setOpen(true)
+    const next = new URLSearchParams(params)
+    next.delete('chat')
+    setParams(next, { replace: true })
+  }, [params, setParams])
   const close = () => {
     setOpen(false)
     window.setTimeout(() => launcher.current?.focus(), 0)
@@ -186,16 +202,38 @@ export default function Layout({ lang }: { lang: Lang }) {
 
 function LayoutBody() {
   const { t } = useLang()
+  const { isAdmin } = useAuth()
+  const [adminMode, setAdminMode] = useState(() => {
+    try {
+      return sessionStorage.getItem('smw-admin-mode') === '1'
+    } catch {
+      return false
+    }
+  })
+  const setMode = (v: boolean) => {
+    setAdminMode(v)
+    try {
+      if (v) sessionStorage.setItem('smw-admin-mode', '1')
+      else sessionStorage.removeItem('smw-admin-mode')
+    } catch {
+      /* хранилище недоступно */
+    }
+  }
   return (
     <>
       <a className="skip-link" href="#main">{t.skip}</a>
       <ScrollManager />
-      <Header />
+      <Header onAdmin={() => setMode(true)} />
       <main id="main" tabIndex={-1}>
         <Outlet />
       </main>
       <Footer />
       <FloatingActions />
+      {adminMode && isAdmin && (
+        <Suspense fallback={null}>
+          <AdminShell embedded onExit={() => setMode(false)} />
+        </Suspense>
+      )}
     </>
   )
 }
