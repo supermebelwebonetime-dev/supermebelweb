@@ -1,3 +1,4 @@
+
 [functions.ai-chat]
 verify_jwt = false
 
@@ -5,4 +6,4 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.admin-2fa]
-verify_jwt = true
+verify_jwt = false
