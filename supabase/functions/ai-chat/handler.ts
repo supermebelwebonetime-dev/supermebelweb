@@ -1,5 +1,8 @@
-// Серверная логика ИИ-чата SuperMebel AI. Ключ Gemini живёт только в секретах Supabase (GEMINI_API_KEY),
-// в браузер он не попадает. Лимиты считает база данных, а не браузер.
+
+// Серверная логика ИИ-чата SuperMebel AI.
+// Gemini API keys хранятся только в Supabase Secrets.
+// Основной: GEMINI_API_KEY
+// Резервный: GEMINI_API_KEY_BACKUP
 
 export interface Deps {
   env: (name: string) => string | undefined
@@ -12,7 +15,7 @@ const MAX_TEXT = 1000
 const MAX_HISTORY = 12
 const MAX_HISTORY_TEXT = 2000
 const MAX_IMAGES = 3
-const MAX_IMAGE_B64 = 4_000_000 // около 3 МБ файла
+const MAX_IMAGE_B64 = 4_000_000
 const DEFAULT_MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest']
 const enc = new TextEncoder()
 
@@ -42,7 +45,12 @@ function systemPrompt(locale: string): string {
 const ALLOWED_HEADERS = 'content-type, apikey, authorization, x-client-info'
 
 function cors(origin: string | null, allowed: string[]): Record<string, string> {
-  const h: Record<string, string> = { 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': ALLOWED_HEADERS, 'access-control-max-age': '86400', vary: 'Origin' }
+  const h: Record<string, string> = {
+    'access-control-allow-methods': 'POST, OPTIONS',
+    'access-control-allow-headers': ALLOWED_HEADERS,
+    'access-control-max-age': '86400',
+    vary: 'Origin'
+  }
   if (allowed.length === 0) h['access-control-allow-origin'] = '*'
   else if (origin && allowed.includes(origin)) h['access-control-allow-origin'] = origin
   return h
@@ -94,8 +102,12 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
   const allowed = (d.env('ALLOWED_ORIGINS') ?? '').split(',').map(s => s.trim()).filter(Boolean)
   const origin = req.headers.get('origin')
   const ch = cors(origin, allowed)
+
   const reply = (status: number, body: unknown) =>
-    new Response(JSON.stringify(body), { status, headers: { ...ch, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...ch, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+    })
 
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: ch })
   if (req.method !== 'POST') return reply(405, { error: 'method_not_allowed' })
@@ -104,6 +116,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
 
   const raw = await req.text()
   if (raw.length > MAX_BODY_CHARS) return reply(413, { error: 'too_large' })
+
   let body: Record<string, unknown>
   try {
     const p: unknown = JSON.parse(raw)
@@ -116,22 +129,23 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
   const locale = body.locale === 'kk' ? 'kk' : 'ru'
   let text = typeof body.message === 'string' ? body.message.trim().slice(0, MAX_TEXT) : ''
 
-  // фото: проверяем тип по содержимому файла, а не по заявленному типу
   const images: { mime: string; data: string }[] = []
   if (body.images !== undefined) {
     if (!Array.isArray(body.images) || body.images.length > MAX_IMAGES) return reply(400, { error: 'bad_images' })
     for (const im of body.images) {
       const data = im && typeof im === 'object' ? (im as Record<string, unknown>).data : undefined
-      if (typeof data !== 'string' || data.length < 100 || data.length > MAX_IMAGE_B64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return reply(400, { error: 'bad_images' })
+      if (typeof data !== 'string' || data.length < 100 || data.length > MAX_IMAGE_B64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+        return reply(400, { error: 'bad_images' })
+      }
       const mime = sniff(data)
       if (!mime) return reply(400, { error: 'bad_images' })
       images.push({ mime, data })
     }
   }
+
   if (!text && images.length === 0) return reply(400, { error: 'empty' })
   if (!text) text = locale === 'kk' ? 'Мына суретті қараңыз.' : 'Посмотрите на это фото.'
 
-  // история: только текст, чередование ролей, не больше MAX_HISTORY
   const history: Turn[] = []
   if (Array.isArray(body.history)) {
     for (const h of body.history.slice(-MAX_HISTORY)) {
@@ -146,16 +160,28 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     if (history.length > 0 && history[history.length - 1].role === 'user') history.pop()
   }
 
-  const apiKey = d.env('GEMINI_API_KEY')
-  const secret = d.env('AI_VISITOR_SECRET') ?? d.env('SUPABASE_SERVICE_ROLE_KEY')
-  if (!apiKey || !secret) return reply(503, { error: 'not_configured' })
+  // Основной и резервный Gemini API keys.
+  const apiKeys = [...new Set([
+    d.env('GEMINI_API_KEY'),
+    d.env('GEMINI_API_KEY_BACKUP')
+  ].map(key => key?.trim()).filter((key): key is string => Boolean(key)))]
 
-  // посетитель: подписанный токен, который выдаёт только сервер
+  const secret = d.env('AI_VISITOR_SECRET') ?? d.env('SUPABASE_SERVICE_ROLE_KEY')
+
+  if (apiKeys.length === 0 || !secret) {
+    return reply(503, { error: 'not_configured' })
+  }
+
   let uuid = ''
   const tok = typeof body.visitor === 'string' ? body.visitor : ''
   const [tid, tsig] = tok.split('.')
-  if (tid && tsig && /^[0-9a-f-]{36}$/.test(tid) && same(tsig, (await hmacHex(secret, `v:${tid}`)).slice(0, 32))) uuid = tid
+
+  if (tid && tsig && /^[0-9a-f-]{36}$/.test(tid) && same(tsig, (await hmacHex(secret, `v:${tid}`)).slice(0, 32))) {
+    uuid = tid
+  }
+
   if (!uuid) uuid = crypto.randomUUID()
+
   const visitor = `${uuid}.${(await hmacHex(secret, `v:${uuid}`)).slice(0, 32)}`
   const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || req.headers.get('cf-connecting-ip') || 'unknown'
   const visitorHash = await sha256hex(`${secret}:v:${uuid}`)
@@ -163,11 +189,18 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
 
   const maxMsgs = int(d.env('AI_MAX_MESSAGES'), 500)
   const maxPhotos = int(d.env('AI_MAX_PHOTOS'), 5)
+
   const consume = await d.rpc('ai_consume', {
-    p_visitor: visitorHash, p_ip: ipHash, p_msgs: 1, p_photos: images.length,
-    p_v_max_msgs: maxMsgs, p_v_max_photos: maxPhotos,
-    p_ip_max_msgs: int(d.env('AI_IP_MAX_MESSAGES'), 10000), p_ip_max_photos: int(d.env('AI_IP_MAX_PHOTOS'), 100)
+    p_visitor: visitorHash,
+    p_ip: ipHash,
+    p_msgs: 1,
+    p_photos: images.length,
+    p_v_max_msgs: maxMsgs,
+    p_v_max_photos: maxPhotos,
+    p_ip_max_msgs: int(d.env('AI_IP_MAX_MESSAGES'), 10000),
+    p_ip_max_photos: int(d.env('AI_IP_MAX_PHOTOS'), 100)
   })
+
   if (consume.error) {
     const m = consume.error.message
     if (m.includes('limit_messages')) return reply(429, { error: 'limit_messages', visitor })
@@ -175,56 +208,136 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     if (m.includes('limit_ip')) return reply(429, { error: 'limit_ip', visitor })
     return reply(500, { error: 'server_error' })
   }
-  const row = (Array.isArray(consume.data) ? consume.data[0] : consume.data) as { visitor_messages?: number; visitor_photos?: number } | undefined
-  const left = { messages: Math.max(0, maxMsgs - (row?.visitor_messages ?? 0)), photos: Math.max(0, maxPhotos - (row?.visitor_photos ?? 0)) }
+
+  const row = (Array.isArray(consume.data) ? consume.data[0] : consume.data) as {
+    visitor_messages?: number
+    visitor_photos?: number
+  } | undefined
+
+  const left = {
+    messages: Math.max(0, maxMsgs - (row?.visitor_messages ?? 0)),
+    photos: Math.max(0, maxPhotos - (row?.visitor_photos ?? 0))
+  }
 
   const refund = async () => {
-    await d.rpc('ai_refund', { p_visitor: visitorHash, p_ip: ipHash, p_msgs: 1, p_photos: images.length })
+    await d.rpc('ai_refund', {
+      p_visitor: visitorHash,
+      p_ip: ipHash,
+      p_msgs: 1,
+      p_photos: images.length
+    })
   }
 
   const payload = {
     systemInstruction: { parts: [{ text: systemPrompt(locale) }] },
     contents: [
       ...history.map(h => ({ role: h.role, parts: [{ text: h.text }] })),
-      { role: 'user', parts: [{ text }, ...images.map(i => ({ inlineData: { mimeType: i.mime, data: i.data } }))] }
+      {
+        role: 'user',
+        parts: [
+          { text },
+          ...images.map(i => ({ inlineData: { mimeType: i.mime, data: i.data } }))
+        ]
+      }
     ],
     generationConfig: { temperature: 0.6, maxOutputTokens: 1500 }
   }
 
   const custom = d.env('GEMINI_MODEL')?.trim()
-  const models = custom ? [custom, ...DEFAULT_MODELS.filter(m => m !== custom)] : DEFAULT_MODELS
+  const models = custom
+    ? [custom, ...DEFAULT_MODELS.filter(m => m !== custom)]
+    : DEFAULT_MODELS
+
   let res: Response | null = null
-  for (const model of models) {
-    try {
-      res = await d.fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(25_000)
-      })
-    } catch {
-      await refund()
-      return reply(502, { error: 'upstream', visitor, left: { messages: left.messages + 1, photos: left.photos + images.length } })
+  let networkError = false
+
+  // Сначала основной ключ, затем резервный.
+  for (const apiKey of apiKeys) {
+    res = null
+    networkError = false
+    let retryWithBackup = false
+
+    for (const model of models) {
+      try {
+        res = await d.fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+          {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'x-goog-api-key': apiKey
+            },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(25_000)
+          }
+        )
+      } catch {
+        networkError = true
+        retryWithBackup = true
+        break
+      }
+
+      // Если модель не найдена, пробуем следующую модель с тем же ключом.
+      if (res.status === 404) continue
+
+      // Эти ошибки позволяют попробовать следующий API key.
+      if (
+        res.status === 401 ||
+        res.status === 403 ||
+        res.status === 429 ||
+        res.status >= 500
+      ) {
+        retryWithBackup = true
+      }
+
+      break
     }
-    if (res.status !== 404) break
+
+    if (res?.ok) break
+
+    if (retryWithBackup) continue
+
+    // Например, если все модели вернули 404, смена ключа не поможет.
+    break
   }
 
-  const restored = { messages: Math.min(maxMsgs, left.messages + 1), photos: Math.min(maxPhotos, left.photos + images.length) }
+  const restored = {
+    messages: Math.min(maxMsgs, left.messages + 1),
+    photos: Math.min(maxPhotos, left.photos + images.length)
+  }
+
   if (!res || !res.ok) {
     await refund()
-    const status = res?.status ?? 0
-    console.error('gemini status', status)
-    return reply(status === 429 ? 503 : 502, { error: status === 429 ? 'busy' : 'upstream', visitor, left: restored })
+    const status = networkError ? 0 : (res?.status ?? 0)
+    console.error('gemini request failed', status)
+    return reply(status === 429 ? 503 : 502, {
+      error: status === 429 ? 'busy' : 'upstream',
+      visitor,
+      left: restored
+    })
   }
 
-  let json: { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]; promptFeedback?: { blockReason?: string } }
+  let json: {
+    candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]
+    promptFeedback?: { blockReason?: string }
+  }
+
   try {
     json = await res.json()
   } catch {
     await refund()
     return reply(502, { error: 'upstream', visitor, left: restored })
   }
-  const answer = (json.candidates?.[0]?.content?.parts ?? []).filter(p => !p.thought).map(p => p.text ?? '').join('').trim()
-  if (!answer) return reply(200, { reply: FALLBACK[locale], blocked: true, visitor, left })
+
+  const answer = (json.candidates?.[0]?.content?.parts ?? [])
+    .filter(p => !p.thought)
+    .map(p => p.text ?? '')
+    .join('')
+    .trim()
+
+  if (!answer) {
+    return reply(200, { reply: FALLBACK[locale], blocked: true, visitor, left })
+  }
+
   return reply(200, { reply: answer.slice(0, 4000), visitor, left })
 }
