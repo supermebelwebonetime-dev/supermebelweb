@@ -16,7 +16,7 @@ const MAX_HISTORY = 12
 const MAX_HISTORY_TEXT = 2000
 const MAX_IMAGES = 3
 const MAX_IMAGE_B64 = 4_000_000
-const DEFAULT_MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest']
+const DEFAULT_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite']
 const enc = new TextEncoder()
 
 const FALLBACK: Record<string, string> = {
