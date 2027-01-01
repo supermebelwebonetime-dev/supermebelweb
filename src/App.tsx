@@ -7,6 +7,7 @@ import ErrorBoundary, { ErrorView } from './components/ErrorBoundary'
 import { useLang } from './i18n/LangContext'
 
 const Catalog = lazy(() => import('./pages/Catalog').then(m => ({ default: m.Catalog })))
+const Configurator = lazy(() => import('./pages/Configurator'))
 const CategoryPage = lazy(() => import('./pages/Catalog').then(m => ({ default: m.CategoryPage })))
 const About = lazy(() => import('./pages/Static').then(m => ({ default: m.About })))
 const Contacts = lazy(() => import('./pages/Static').then(m => ({ default: m.Contacts })))
@@ -47,6 +48,7 @@ const pages = (
   <>
     <Route index element={<Home />} />
     <Route path="catalog" element={<Catalog />} />
+    <Route path="configurator" element={<Configurator />} />
     <Route path="catalog/:slug" element={<CategoryPage />} />
     <Route path="about" element={<About />} />
     <Route path="contacts" element={<Contacts />} />
