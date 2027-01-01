@@ -1,14 +1,14 @@
 import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Sparkles } from 'lucide-react'
 import Seo from '../components/Seo'
 import PanelArt, { kindFor } from '../components/PanelArt'
 import InquiryForm from '../components/InquiryForm'
 import { useLang } from '../i18n/LangContext'
 import { FINISH_COLORS } from '../i18n/dict'
 import { useCategories } from '../lib/useCategories'
-import Lightbox from '../components/Lightbox'
-import { coverFor, WORKS } from '../data/covers'
+import HomeProjects from '../components/HomeProjects'
+import { coverFor } from '../data/covers'
 
 const Wardrobe3D = lazy(() => import('../components/Wardrobe3D'))
 
@@ -27,7 +27,7 @@ export default function Home() {
   const [finish, setFinish] = useState(0)
   const [open, setOpen] = useState(false)
   const [use3d, setUse3d] = useState(false)
-  const [shot, setShot] = useState<number | null>(null)
+  // Gallery state is encapsulated in HomeProjects.
 
   // 3D подгружаем после первой отрисовки, чтобы не задерживать главный экран.
   useEffect(() => {
@@ -82,26 +82,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section works" id="works">
-        <div className="wrap">
-          <div className="section-head">
-            <h2>{t.works.title}</h2>
-            <p>{t.works.text}</p>
-          </div>
-          <ul className="works-grid">
-            {WORKS.map((src, i) => (
-              <li key={src}>
-                <button type="button" onClick={() => setShot(i)} aria-label={`${t.catalog.photo} ${i + 1}: ${t.works.alts[i]}`}>
-                  <img src={src} alt="" loading="lazy" decoding="async" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-      {shot !== null && (
-        <Lightbox shots={WORKS.map((src, i) => ({ src, alt: t.works.alts[i] }))} index={shot} onIndex={setShot} onClose={() => setShot(null)} />
-      )}
+      <HomeProjects />
 
       <section className="section" id="catalog">
         <div className="wrap">
@@ -125,6 +106,22 @@ export default function Home() {
               </li>
             ))}
           </ul>
+        </div>
+      </section>
+
+      <section className="section configurator-teaser">
+        <div className="wrap configurator-teaser-grid">
+          <div>
+            <div className="smw-eyebrow"><Sparkles size={15} /> 3D-ПРОЕКТИРОВАНИЕ</div>
+            <h2>Посмотрите мебель в 3D</h2>
+            <p className="lead">Выберите модель, измените габариты и оттенок фасада. Это предварительная визуализация — окончательные параметры согласуются с дизайнером.</p>
+            <Link className="btn btn-primary" to={to('/configurator')}>Открыть 3D-конфигуратор <ArrowRight size={18} /></Link>
+          </div>
+          <div className="configurator-preview-grid">
+            <img src="/works/wardrobe-modern.webp" alt="3D-визуализация шкафа" loading="lazy" />
+            <img src="/works/kitchen-island.webp" alt="3D-визуализация кухонного острова" loading="lazy" />
+            <img src="/works/tv-wall-modern.webp" alt="3D-визуализация ТВ-зоны" loading="lazy" />
+          </div>
         </div>
       </section>
 
